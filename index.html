@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRo-EDICTOR - Protein 3D structure prediction &amp; analysis</title>
+<meta name="description" content="Predict and analyse protein 3D structures from amino-acid sequences (ESMFold2) or load AlphaFold DB models by UniProt ID.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --accent: #6b21a8; --accent-soft: #f3e8ff; --bg: #f6f5f9; --card: #fff; --ink: #1f1b2e;
+    --muted: #6b6880; --line: #e4e1ee; --err: #b42318; --ok: #067647; --warn: #b54708;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { text-align: center; padding: 22px 16px 8px; }
+  header h1 { margin: 0; font: 700 2.2rem Georgia, "Times New Roman", serif; color: var(--accent); letter-spacing: .5px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+  .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; max-width: 1500px; margin: 0 auto; padding: 12px 16px 40px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  aside.card { align-self: start; position: sticky; top: 12px; }
+  @media (max-width: 900px) { aside.card { position: static; } }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  h3 { font-size: .98rem; margin: 18px 0 8px; }
+  label { display: block; font-size: .82rem; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: inherit; }
+  textarea { font: .82rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; min-height: 170px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  input[type=range] { width: 100%; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 8px 12px; color: inherit; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; width: 100%; margin-top: 12px; padding: 10px; }
+  button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 4px 0; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; }
+  .seg button { border: 0; background: transparent; font-size: .8rem; padding: 7px 6px; line-height: 1.25; }
+  .seg button.active { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; color: var(--accent); }
+  .small { font-size: .8rem; color: var(--muted); }
+  .msg { font-size: .85rem; margin-top: 8px; padding: 8px 10px; border-radius: 8px; }
+  .msg.err { background: #fef3f2; color: var(--err); } .msg.ok { background: #ecfdf3; color: var(--ok); }
+  .msg.warn { background: #fffaeb; color: var(--warn); } .msg.info { background: var(--accent-soft); color: var(--accent); }
+  [hidden] { display: none !important; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 14px; font-weight: 600; color: var(--muted); }
+  .tabs button.active { color: var(--accent); border-color: var(--accent); }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+  .metric { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .metric .k { font-size: .75rem; color: var(--muted); } .metric .v { font-size: 1.25rem; font-weight: 700; }
+  .viewer-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; }
+  @media (max-width: 1000px) { .viewer-wrap { grid-template-columns: 1fr; } }
+  #viewer { position: relative; width: 100%; height: 520px; border-radius: 10px; overflow: hidden; background: #000; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: .88rem; margin: 8px 0; font-weight: 400; }
+  .legend span.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+  .legend div { font-size: .83rem; margin: 3px 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+  .chart-box { position: relative; height: 280px; }
+  .chart-box.tall { height: 340px; }
+  .table-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+  th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+  th { position: sticky; top: 0; background: #faf9fd; text-align: right; } td:nth-child(3), th:nth-child(3) { text-align: center; }
+  .empty { text-align: center; padding: 70px 20px; color: var(--muted); }
+  canvas#dmap { width: 100%; max-width: 380px; aspect-ratio: 1; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 16px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PRo-EDICTOR</h1>
+  <p>Protein 3D-structure prediction &amp; analysis · developed by <strong>Rajesh Rana</strong> · Department of Bioinformatics, CPGS, OUAT</p>
+</header>
+
+<div class="layout">
+  <!-- ============ Sidebar ============ -->
+  <aside class="card">
+    <h2>Input</h2>
+    <div class="seg" role="tablist" aria-label="Structure source">
+      <button id="src-esm" class="active" data-src="esm">ESMFold2<br><span class="small">any sequence</span></button>
+      <button id="src-afdb" data-src="afdb">AlphaFold DB<br><span class="small">UniProt ID</span></button>
+    </div>
+
+    <section id="form-esm">
+      <label for="example">Load example</label>
+      <select id="example"><option value="">Custom</option></select>
+      <label for="seq">Amino-acid sequence (plain or FASTA)</label>
+      <textarea id="seq" spellcheck="false"></textarea>
+      <div class="small" id="seq-len"></div>
+      <div id="seq-problems"></div>
+      <label for="pname">Protein name</label>
+      <input type="text" id="pname">
+      <button class="primary" id="btn-predict">⏳ Predict structure</button>
+    </section>
+
+    <section id="form-afdb" hidden>
+      <label for="acc">UniProt accession</label>
+      <input type="text" id="acc" value="P01308" placeholder="e.g. P01308" autocomplete="off">
+      <div class="small" style="margin-top:4px">Examples: P01308 (insulin), P04637 (p53), P42212 (GFP)</div>
+      <div id="acc-problems"></div>
+      <button class="primary" id="btn-afdb">⬇️ Fetch AlphaFold model</button>
+      <p class="small">Downloads the pre-computed AlphaFold model of a known protein. Free and instant. It cannot fold new sequences.</p>
+    </section>
+
+    <div id="status" aria-live="polite"></div>
+
+    <section id="history" hidden>
+      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+      <label for="active">Active structure</label>
+      <select id="active"></select>
+      <button class="link" id="btn-clear">🗑️ Clear all results</button>
+    </section>
+  </aside>
+
+  <!-- ============ Main ============ -->
+  <main class="card">
+    <div class="tabs" role="tablist">
+      <button class="active" data-tab="viewer">🧬 3D Viewer</button>
+      <button data-tab="analysis">📊 Analysis</button>
+      <button data-tab="about">ℹ️ About</button>
+    </div>
+
+    <div id="tab-viewer">
+      <div class="empty" id="viewer-empty">💡 Enter a sequence (or a UniProt ID) on the left and click the button to see the structure.</div>
+      <div id="viewer-content" hidden>
+        <h2 id="v-title"></h2>
+        <div class="metrics" id="v-metrics"></div>
+        <div class="viewer-wrap">
+          <div>
+            <div id="viewer"></div>
+            <div class="row">
+              <button id="dl-pdb">📥 Download PDB</button>
+              <button id="dl-csv">📥 Per-residue CSV</button>
+              <button id="dl-png">🖼️ Save image</button>
+            </div>
+          </div>
+          <div>
+            <h2>Display</h2>
+            <label for="o-style">Style</label>
+            <select id="o-style">
+              <option>cartoon</option><option>stick</option><option>sphere</option><option>line</option><option>surface</option>
+            </select>
+            <label for="o-color">Colour by</label>
+            <select id="o-color">
+              <option>pLDDT confidence</option><option>Rainbow (N→C)</option><option>Secondary structure</option>
+              <option>Residue property</option><option>By amino acid</option><option>By chain</option>
+            </select>
+            <label for="o-bg">Background</label>
+            <input type="color" id="o-bg" value="#000000">
+            <label class="check"><input type="checkbox" id="o-labels"> Residue labels</label>
+            <label class="check"><input type="checkbox" id="o-spin"> Spin</label>
+            <label class="check"><input type="checkbox" id="o-hl"> Highlight a region</label>
+            <div id="hl-box" hidden>
+              <div class="small">Residues <span id="hl-text"></span></div>
+              <input type="range" id="hl-lo"><input type="range" id="hl-hi">
+            </div>
+            <label for="o-height">Viewer height <span class="small" id="o-height-v"></span></label>
+            <input type="range" id="o-height" min="300" max="800" step="20" value="520">
+            <h3>Legend</h3>
+            <div class="legend" id="legend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-analysis" hidden>
+      <div class="empty" id="analysis-empty">Predict a structure first to see the analysis.</div>
+      <div id="analysis-content" hidden></div>
+    </div>
+
+    <div id="tab-about" hidden>
+      <h2>About PRo-EDICTOR</h2>
+      <p>PRo-EDICTOR predicts protein 3D structures from amino-acid sequences with
+        <a href="https://docs.biohub.ai/api/protein/models/fold" target="_blank" rel="noopener">ESMFold2</a>,
+        and can also load pre-computed <a href="https://alphafold.ebi.ac.uk" target="_blank" rel="noopener">AlphaFold DB</a> models by UniProt accession.</p>
+      <h3>Two sources</h3>
+      <ul>
+        <li><strong>ESMFold2</strong> folds any new sequence of 10–768 residues using the 20 standard amino acids.</li>
+        <li><strong>AlphaFold DB</strong> downloads the AlphaFold model of a known protein. AlphaFold cannot fold arbitrary new sequences through a public API.</li>
+      </ul>
+      <h3>Notes</h3>
+      <ul>
+        <li>The B-factor column of the model holds the <strong>pLDDT</strong> confidence score (0–100). Treat regions below 50 as unreliable.</li>
+        <li>Secondary structure is estimated from backbone φ/ψ angles, so it is approximate.</li>
+        <li>Predictions are models, not experimental structures.</li>
+        <li>Your sequence is sent to the prediction service to fold it. Do not submit confidential sequences.</li>
+      </ul>
+    </div>
+  </main>
+</div>
+<footer>© PRo-EDICTOR · Models: ESMFold2 (Biohub) and AlphaFold DB (EMBL-EBI / Google DeepMind)</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

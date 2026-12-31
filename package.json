@@ -1,0 +1,7 @@
+{
+  "name": "pro-edictor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PRo-EDICTOR - protein 3D structure prediction and analysis website"
+}
