@@ -1,52 +1,31 @@
-# PRo-EDICTOR (website version)
+# PRo-EDICTOR redesign
 
-Protein 3D-structure prediction and analysis. Plain HTML + JavaScript front end, plus two small
-server functions that keep your BioHub API token secret.
+A redesigned dark, teal/cyan PRo-EDICTOR interface with a landing page, feature-selection page, and a retained protein workspace.
 
-## Files
+## Project structure
 
-| File | What it does |
-|---|---|
-| `index.html` | The page (layout and styling) |
-| `app.js` | Interface logic: forms, 3D viewer, charts |
-| `analysis.js` | Sequence properties, backbone angles, secondary structure |
-| `api/fold.js` | Calls ESMFold2 with your secret token |
-| `api/afdb.js` | Downloads AlphaFold DB models by UniProt ID |
-| `vercel.json`, `package.json` | Hosting settings |
+- `index.html` — landing page, feature cards, responsive styling, particle/parallax effects, and workspace layout.
+- `app.js` — existing ESMFold2 and AlphaFold DB workflows, 3D viewer, analysis charts, and added local PDB upload workflow.
+- `analysis.js` — existing sequence/structure analysis helpers, updated to show unavailable pLDDT for PDB files that do not contain confidence values.
+- `api/fold.js` — Vercel serverless ESMFold2 endpoint.
+- `api/afdb.js` — Vercel serverless AlphaFold DB retrieval endpoint.
+- `assets/logo-mark.webp` — supplied PRo-EDICTOR protein mark.
+- `assets/logo.webp` — supplied PRo-EDICTOR wordmark.
+- `vercel.json`, `package.json` — Vercel configuration.
 
-## Deploy (GitHub + Vercel, no local setup)
+## Deploy to Vercel
 
-1. Put every file in a GitHub repository, keeping the `api` folder (see "Uploading" below).
-2. Go to https://vercel.com, sign in with GitHub, click **Add New → Project**, and import the repo.
-3. Leave **Framework Preset = Other**. Leave build and output settings empty. Click **Deploy**.
-4. Open the project, then **Settings → Environment Variables**. Add:
-   - Name: `BIOHUB_API_TOKEN`
-   - Value: your key from https://biohub.ai/developer-console/api-keys
-   - Environments: Production (and Preview if you want)
-5. Go to **Deployments**, open the latest one, choose **⋮ → Redeploy**. Variables only apply to new deployments.
-6. Open your site's URL (for example `https://pro-edictor.vercel.app`) and test both sources.
+1. Upload the contents of this folder to the existing GitHub repository, preserving the `api/` and `assets/` folders.
+2. In Vercel, add the `BIOHUB_API_TOKEN` environment variable for Production (and Preview if desired).
+3. Redeploy the project so the environment variable is applied.
+4. Test ESMFold2 with a short non-confidential protein sequence, AlphaFold DB with a known UniProt accession, and the PDB upload using a local PDB file.
 
-The AlphaFold DB source works even before you add the token.
-
-## Uploading on github.com
-
-- **Add file → Upload files** works for the top-level files.
-- For the two functions, use **Add file → Create new file**, type `api/fold.js` as the name
-  (typing the slash creates the folder), paste the code, and commit. Repeat for `api/afdb.js`.
+The Biohub token must remain in Vercel environment variables and must never be placed in browser-side JavaScript.
 
 ## Notes
 
-- GitHub Pages alone will not work: it cannot run the `api` functions or hide the token.
-- Optional variable `RATE_LIMIT_PER_HOUR` (default 30) limits predictions per visitor IP.
-  It is best-effort and resets when the server instance restarts.
-- Every ESMFold2 prediction uses your BioHub credits. Check your Credits and Rate Limits pages.
-- Sequence limit is 768 residues. AlphaFold DB models only exist for known UniProt proteins.
-- Secondary structure is estimated from backbone angles, so treat it as approximate.
-
-## Local preview (optional)
-
-```bash
-npm i -g vercel
-vercel dev
-```
-Create a `.env.local` file containing `BIOHUB_API_TOKEN=your-key` first. Do not commit it.
+- ESMFold2 sequence limits remain 10–768 standard amino-acid residues, matching the existing API handler.
+- AlphaFold DB retrieval requires a valid UniProt accession with an available model.
+- PDB uploads are read locally by the browser and are not sent to Biohub.
+- Some PDB files do not contain pLDDT/confidence values. In that case the interface reports confidence as unavailable rather than inventing a value.
+- Particle motion respects `prefers-reduced-motion` and is designed to remain lightweight.

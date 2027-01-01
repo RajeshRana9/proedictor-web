@@ -121,6 +121,7 @@ export function composition(seq) {
 
 // ---------------------------------------------------------------- structure
 export function confidenceLabel(v) {
+  if (!Number.isFinite(v)) return "Not available";
   if (v > 90) return "Very high (>90)";
   if (v > 70) return "High (70-90)";
   if (v > 50) return "Low (50-70)";
@@ -204,8 +205,10 @@ export function analyzeStructure(pdbText) {
   const { residues: res, nAtoms, nChains } = parsePDB(pdbText);
   if (!res.length) throw new Error("No protein atoms found in the structure.");
 
-  let plddt = res.map((r) => r.b);
-  if (Math.max(...plddt) <= 1 + 1e-6) plddt = plddt.map((v) => v * 100); // some models use 0-1
+  let plddt = res.map((r) => Number.isFinite(r.b) ? r.b : null);
+  let finitePlddt = plddt.filter(Number.isFinite);
+  if (finitePlddt.length && Math.max(...finitePlddt) <= 1 + 1e-6) plddt = plddt.map((v) => v == null ? null : v * 100); // some models use 0-1
+  finitePlddt = plddt.filter(Number.isFinite);
 
   const n = res.length;
   const phi = new Array(n).fill(null), psi = new Array(n).fill(null);
@@ -221,7 +224,7 @@ export function analyzeStructure(pdbText) {
 
   const residues = res.map((r, i) => ({
     resi: r.resi, chain: r.chain, aa: r.aa,
-    plddt: +plddt[i].toFixed(2), conf: confidenceLabel(plddt[i]), sse: sse[i],
+    plddt: plddt[i] == null ? null : +plddt[i].toFixed(2), conf: confidenceLabel(plddt[i]), sse: sse[i],
     phi: phi[i] == null ? null : +phi[i].toFixed(1), psi: psi[i] == null ? null : +psi[i].toFixed(1),
   }));
 
@@ -240,8 +243,8 @@ export function analyzeStructure(pdbText) {
   let start = null;
   for (let i = 0; i <= n; i++) {
     const v = i < n ? plddt[i] : 100;
-    if (v < 50 && start === null) start = i;
-    else if (v >= 50 && start !== null) {
+    if (v != null && v < 50 && start === null) start = i;
+    else if ((v == null || v >= 50) && start !== null) {
       if (i - start >= 5) lowRegions.push([res[start].resi, res[i - 1].resi]);
       start = null;
     }
@@ -249,7 +252,7 @@ export function analyzeStructure(pdbText) {
 
   return {
     residues, dist, n, rg, nAtoms, nChains, lowRegions,
-    meanPlddt: plddt.reduce((a, b) => a + b, 0) / n,
+    meanPlddt: finitePlddt.length ? finitePlddt.reduce((a, b) => a + b, 0) / finitePlddt.length : null,
     sseFraction: Object.fromEntries(["Helix", "Sheet", "Coil"].map((k) => [k, (100 * sse.filter((s) => s === k).length) / n])),
   };
 }

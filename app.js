@@ -156,7 +156,7 @@ function showActive() {
 
   $("#v-title").textContent = `🧬 ${r.name}`;
   $("#v-metrics").innerHTML = [
-    ["Residues", r.n], ["Mean pLDDT", r.meanPlddt.toFixed(1)], ["Atoms", r.nAtoms.toLocaleString()], ["Rg Cα (Å)", r.rg.toFixed(1)],
+    ["Residues", r.n], ["Mean pLDDT", r.meanPlddt == null ? "N/A" : r.meanPlddt.toFixed(1)], ["Atoms", r.nAtoms.toLocaleString()], ["Rg Cα (Å)", r.rg.toFixed(1)],
   ].map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
 
   const lo = r.residues[0].resi, hi = r.residues[r.n - 1].resi;
@@ -263,7 +263,7 @@ function chart(canvasId, cfg) {
 
 function renderAnalysis() {
   const r = state.active;
-  const metrics = { ...r.props, "Mean pLDDT": +r.meanPlddt.toFixed(1), "Rg Cα (Å)": +r.rg.toFixed(1) };
+  const metrics = { ...r.props, "Mean pLDDT": r.meanPlddt == null ? "Not available" : +r.meanPlddt.toFixed(1), "Rg Cα (Å)": +r.rg.toFixed(1) };
   for (const k of ["Helix", "Sheet", "Coil"]) metrics[`${k} (%)`] = +r.sseFraction[k].toFixed(1);
   const comp = composition(r.seq);
 
@@ -341,3 +341,25 @@ for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("c
 initForms();
 initViewerControls();
 window.__app = { state, MIN_LEN, MAX_LEN, STANDARD_AA, confidenceLabel };   // handy for debugging in the console
+
+// PDB upload workflow: parse locally and load into the same viewer/analysis workspace.
+const pdbInput = document.querySelector("#pdb-file");
+const pdbButton = document.querySelector("#btn-pdb");
+if (pdbInput && pdbButton) {
+  pdbButton.addEventListener("click", async () => {
+    const file = pdbInput.files?.[0];
+    if (!file) { setStatus("warn", "Choose a PDB file first."); return; }
+    if (file.size > 50 * 1024 * 1024) { setStatus("err", "Please choose a PDB file smaller than 50 MB."); return; }
+    setBusy(true, "Reading PDB structure locally…");
+    try {
+      const pdb = await file.text();
+      if (!/^ATOM  |^HETATM/m.test(pdb)) throw new Error("This file does not appear to contain PDB atom records.");
+      const a = analyzeStructure(pdb);
+      const seq = a.residues.map((r) => r.aa).join("");
+      const name = uniqueName(document.querySelector("#pdb-name").value.trim() || file.name.replace(/\.(pdb|ent|txt)$/i, "") || "Uploaded PDB");
+      addResult({ name, seq, pdb, ...a, props: sequenceProperties(seq) });
+      setStatus("ok", "PDB structure loaded locally.");
+    } catch (e) { setStatus("err", `Could not load PDB: ${esc(e.message)}`); }
+    finally { setBusy(false); }
+  });
+}
